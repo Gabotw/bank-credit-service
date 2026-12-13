@@ -1,0 +1,484 @@
+openapi: 3.0.3
+info:
+  title: Credit API
+  description: Créditos personales y empresariales, tarjetas de crédito, pagos (incluso de terceros), consumos y reportes.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: API Gateway
+  - url: http://localhost:8083
+    description: credit-service directo
+tags:
+  - name: Credits
+  - name: Operations
+  - name: Reports
+paths:
+  /api/v1/credits:
+    get:
+      tags: [Credits]
+      summary: Listar créditos
+      operationId: findAllCredits
+      responses:
+        '200':
+          description: Créditos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CreditResponse'
+    post:
+      tags: [Credits]
+      summary: Otorgar crédito o tarjeta
+      operationId: createCredit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditRequest'
+      responses:
+        '201':
+          description: Crédito otorgado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /api/v1/credits/{id}:
+    get:
+      tags: [Credits]
+      summary: Obtener crédito
+      operationId: findCreditById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Crédito
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Credits]
+      summary: Actualizar línea de la tarjeta y/o fecha de pago
+      operationId: updateCredit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditUpdateRequest'
+      responses:
+        '200':
+          description: Crédito actualizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+    delete:
+      tags: [Credits]
+      summary: Eliminar crédito sin deuda
+      operationId: deleteCredit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Eliminado
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /api/v1/credits/customer/{customerId}:
+    get:
+      tags: [Credits]
+      summary: Créditos de un cliente
+      operationId: findCreditsByCustomer
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Créditos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CreditResponse'
+  /api/v1/credits/customer/{customerId}/summary:
+    get:
+      tags: [Credits]
+      summary: Resumen crediticio (tarjeta de crédito y deuda vencida)
+      operationId: getCreditSummary
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Resumen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditSummaryResponse'
+  /api/v1/credits/{id}/balance:
+    get:
+      tags: [Credits]
+      summary: Saldo del producto
+      operationId: getCreditBalance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Saldo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditBalanceResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/credits/{id}/movements:
+    get:
+      tags: [Operations]
+      summary: Movimientos del producto
+      operationId: findCreditMovements
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Movimientos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CreditMovementResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/credits/{id}/payments:
+    post:
+      tags: [Operations]
+      summary: Pagar (titular o tercero)
+      operationId: payCredit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+      responses:
+        '201':
+          description: Pago registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditMovementResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /api/v1/credits/{id}/charges:
+    post:
+      tags: [Operations]
+      summary: Consumo con tarjeta de crédito
+      operationId: chargeCreditCard
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChargeRequest'
+      responses:
+        '201':
+          description: Consumo registrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditMovementResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+  /api/v1/reports/credits/products:
+    get:
+      tags: [Reports]
+      summary: Reporte general por producto en un intervalo de fechas
+      operationId: creditProductReport
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Reporte
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CreditProductReport'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /api/v1/reports/credits/credit-cards/{id}/last-movements:
+    get:
+      tags: [Reports]
+      summary: Últimos 10 movimientos de la tarjeta de crédito
+      operationId: lastCardMovements
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Movimientos
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CreditMovementResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/BusinessRule'
+components:
+  schemas:
+    CreditType:
+      type: string
+      enum: [PERSONAL_LOAN, BUSINESS_LOAN, CREDIT_CARD]
+    CreditMovementType:
+      type: string
+      enum: [DISBURSEMENT, CHARGE, PAYMENT]
+    CreditRequest:
+      type: object
+      required: [customerId, type, creditAmount]
+      properties:
+        customerId:
+          type: string
+        type:
+          $ref: '#/components/schemas/CreditType'
+        creditAmount:
+          type: number
+          description: Monto del préstamo o línea de la tarjeta
+          minimum: 0.01
+    CreditUpdateRequest:
+      type: object
+      properties:
+        creditAmount:
+          type: number
+          minimum: 0.01
+        dueDate:
+          type: string
+          format: date
+    CreditResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        creditNumber:
+          type: string
+        customerId:
+          type: string
+        type:
+          $ref: '#/components/schemas/CreditType'
+        creditAmount:
+          type: number
+        outstandingBalance:
+          type: number
+        availableCredit:
+          type: number
+        dueDate:
+          type: string
+          format: date
+          nullable: true
+        overdue:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+    PaymentRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          minimum: 0.01
+        payerCustomerId:
+          type: string
+          description: Cliente que paga; si se omite, el titular
+    ChargeRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          minimum: 0.01
+        description:
+          type: string
+    CreditMovementResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        creditId:
+          type: string
+        type:
+          $ref: '#/components/schemas/CreditMovementType'
+        amount:
+          type: number
+        balanceAfter:
+          type: number
+        payerCustomerId:
+          type: string
+        description:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    CreditBalanceResponse:
+      type: object
+      properties:
+        creditNumber:
+          type: string
+        type:
+          $ref: '#/components/schemas/CreditType'
+        creditAmount:
+          type: number
+        outstandingBalance:
+          type: number
+        availableCredit:
+          type: number
+        dueDate:
+          type: string
+          format: date
+    CreditSummaryResponse:
+      type: object
+      properties:
+        customerId:
+          type: string
+        hasCreditCard:
+          type: boolean
+        hasOverdueDebt:
+          type: boolean
+    CreditProductReport:
+      type: object
+      properties:
+        product:
+          $ref: '#/components/schemas/CreditType'
+        productsGranted:
+          type: integer
+        movements:
+          type: integer
+        totalDisbursed:
+          type: number
+        totalCharged:
+          type: number
+        totalPaid:
+          type: number
+    ErrorResponse:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: string
+        timestamp:
+          type: string
+          format: date-time
+  responses:
+    BadRequest:
+      description: Datos inválidos
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Recurso no encontrado
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    BusinessRule:
+      description: Regla de negocio incumplida
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unavailable:
+      description: customer-service no disponible (circuit breaker / timeout 2s)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
